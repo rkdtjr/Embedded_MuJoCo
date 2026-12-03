@@ -67,14 +67,17 @@ python example_perception.py         # 가짜 인식(MediaPipe/YOLO 형식) 예�
 인식이 됐다고 치고, 시뮬의 정답 위치를 실물 인식기와 같은 형식으로 만든다. 알고리즘은 이 출력만 받도록 짜면 나중에 진짜 인식기로 바꿔 끼울 수 있다.
 ```python
 from fake_perception import FakePerception, LANDMARK_NAMES
-fp = FakePerception(lamp, width=640, height=480, noise_px=0.0, drop_prob=0.0, seed=0)
+fp = FakePerception(lamp, width=640, height=480, noise_px=0.0, drop_prob=0.0,
+                    object_mode="always", min_visible=0.3, seed=0)
 hands = fp.hands()      # MediaPipe Hands 형식 목록(손 없거나 실패면 [])
 objects = fp.objects()  # YOLO 형식 목록
 img = fp.draw(lamp.camera_image(), hands, objects)   # 인식 결과를 그린 이미지
 ```
 - `hands()[i]`: `landmarks` (21, 3) 정규화 [x, y, z] (MediaPipe와 같은 21점 순서, `LANDMARK_NAMES`), `pixels` (21, 2),
   `in_frame`/`visible` (21,) bool(화면 안 / 다른 물체에 안 가림), `handedness` "Right", `score`, `world` (21, 3) 정답 월드 좌표(m, 평가용).
-- `objects()[i]`: `cls`, `conf`, `xyxy` 픽셀, `xyxyn` 정규화, `visible_ratio`(카메라에서 보이는 비율), `world` 정답 중심(m, 평가용).
+- `objects()[i]`: `cls`, `conf`, `xyxy` 픽셀, `xyxyn` 정규화, `visible_ratio`, `world` 정답 중심(m, 평가용).
+- `visible_ratio`: 물체 윗면 5x5 점 중 화면 안에 있고 다른 물체에 가리지 않은 점의 비율.
+- `object_mode="always"`: 물체 일부라도 화면 안이면 검출(가려져도 검출). `object_mode="visible"`: `visible_ratio`가 `min_visible` 이상일 때만 검출. 창 모드 제어 창의 "YOLO 검출" 선택으로도 바꿀 수 있다.
 - 좌표: 픽셀 원점 왼쪽 위, x 오른쪽, y 아래. z는 손목 기준 상대 깊이(근사). 손 21점은 단순한 시뮬 손 모양에 맞춘 근사 위치라 손가락이 굽지 않는다.
 - `world` 값은 시뮬에만 있다. 실물에서 얻을 수 있는 값은 `landmarks`/`xyxy` 같은 화면 정보와 관절 각도다.
 - 창 모드 제어 창의 "인식 결과 표시"로 카메라 화면 위에 점과 사각형을 볼 수 있다.
@@ -89,6 +92,7 @@ img = fp.draw(lamp.camera_image(), hands, objects)   # 인식 결과를 그린 �
 | `in_frame`, `visible` | 점마다 화면 안 여부, 다른 물체에 가려졌는지 여부 | 없음. 가려진 점도 추정 위치가 나옴 |
 | 손 모양 | 타원체 + 원기둥, 손가락이 굽지 않음, 손 1개 | 실제 손 |
 | 인식 실패 | `drop_prob` 확률로 프레임 전체가 실패, 손 점이 5개 미만으로 화면에 들어오면 실패 | 조명, 흐림, 가림, 손 일부만 보임 등에 따라 달라짐 |
+| YOLO 검출 여부 | `always`: 화면 안이면 항상 / `visible`: 보이는 비율이 기준 이상일 때 | 가림 정도, 크기, 조명에 따라 확률적으로 달라짐 |
 | YOLO `cls`, `conf` | `"object"`, 0.9 고정 | 학습한 모델의 클래스 이름과 신뢰도 |
 | YOLO `visible_ratio`, `world` | 있음 | 없음 |
 | 카메라 | 수직 화각 41°, 왜곡 없음, 영상 위쪽 = 앞(+X) | 실물 영상 방향, 왜곡, 화각은 아직 측정 안 됨 |

@@ -49,8 +49,14 @@ HAND_CONNECTIONS = [(0, 1), (1, 2), (2, 3), (3, 4), (0, 5), (5, 6), (6, 7), (7, 
 
 class FakePerception:
     def __init__(self, lamp, width=640, height=480, noise_px=0.0, drop_prob=0.0,
-                 object_geoms=("workpiece",), object_class="object", seed=None):
-        """noise_px: 좌표 흔들림(픽셀 표준편차). drop_prob: 프레임마다 인식에 실패할 확률."""
+                 object_geoms=("workpiece",), object_class="object", object_mode="always",
+                 min_visible=0.3, seed=None):
+        """noise_px: 좌표 흔들림(픽셀 표준편차). drop_prob: 프레임마다 인식에 실패할 확률.
+        object_mode: "always" = 일부라도 화면 안이면 검출(가려져도),
+                     "visible" = 보이는 비율이 min_visible 이상일 때만 검출."""
+        if object_mode not in ("always", "visible"):
+            raise ValueError('object_mode는 "always" 또는 "visible"')
+        self.object_mode, self.min_visible = object_mode, min_visible
         self.lamp, self.w, self.h = lamp, width, height
         self.noise_px, self.drop_prob = noise_px, drop_prob
         self.object_geoms, self.object_class = object_geoms, object_class
@@ -118,7 +124,9 @@ class FakePerception:
 
     # ---- 가짜 YOLO ----
     def objects(self):
-        """YOLO 형식 목록: {"cls", "conf", "xyxy"(픽셀), "xyxyn"(정규화), "visible_ratio", "world"}."""
+        """YOLO 형식 목록: {"cls", "conf", "xyxy"(픽셀), "xyxyn"(정규화), "visible_ratio", "world"}.
+        visible_ratio: 물체 윗면 5x5 점 중 화면 안에 있고 다른 물체에 가리지 않은 비율.
+        object_mode에 따라 가려진 물체를 내보낼지 정한다(__init__ 참고)."""
         m, d = self.lamp.model, self.lamp.data
         mujoco.mj_forward(m, d)                               # 방금 옮긴 손/관절 위치를 반영
         out = []
@@ -139,10 +147,14 @@ class FakePerception:
             top = d.geom_xpos[g] + np.array([0, 0, m.geom_size[g][2] + 1e-3])
             samples = top + np.array([[a, b, 0] for a in np.linspace(-1, 1, 5) for b in np.linspace(-1, 1, 5)]) \
                 * np.array([m.geom_size[g][0] * 0.9, m.geom_size[g][1] * 0.9, 0])
-            vis = self._visible(samples, {g}).mean()
+            spx, sdepth = self.project(samples)
+            framed = (sdepth > 0) & (spx[:, 0] >= 0) & (spx[:, 0] < self.w) & (spx[:, 1] >= 0) & (spx[:, 1] < self.h)
+            vis = float((framed & self._visible(samples, {g})).mean())   # 화면 안이면서 안 가린 비율
+            if self.object_mode == "visible" and vis < self.min_visible:
+                continue
             out.append({"cls": self.object_class, "conf": 0.9, "xyxy": box,
                         "xyxyn": box / np.array([self.w, self.h, self.w, self.h]),
-                        "visible_ratio": float(vis), "world": d.geom_xpos[g].copy()})
+                        "visible_ratio": vis, "world": d.geom_xpos[g].copy()})
         return out
 
     # ---- 화면 표시 ----

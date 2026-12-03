@@ -339,6 +339,12 @@ def gui(lamp, demo=False, seconds=0.0):
     percep = FakePerception(lamp)
     overlay_on = tk.BooleanVar(value=True)
     tk.Checkbutton(root, text="인식 결과 표시 (가짜 MediaPipe 손 21점 / YOLO 사각형)", variable=overlay_on).pack()
+    yolo_mode = tk.StringVar(value="always")
+    ymf = tk.Frame(root)
+    ymf.pack()
+    tk.Label(ymf, text="YOLO 검출:").pack(side="left")
+    for text, val in (("무조건(가려져도)", "always"), (f"{int(percep.min_visible * 100)}% 이상 보여야", "visible")):
+        tk.Radiobutton(ymf, text=text, value=val, variable=yolo_mode).pack(side="left")
 
     demo_on = tk.BooleanVar(value=demo)
     tk.Checkbutton(root, text="자동 시연", variable=demo_on).pack()
@@ -373,6 +379,7 @@ def gui(lamp, demo=False, seconds=0.0):
         if state["n"] % 5 == 0:
             with viewer.lock():
                 rgb = lamp.camera_image(320, 240)
+                percep.object_mode = yolo_mode.get()
                 if overlay_on.get():
                     rgb = percep.draw(rgb)
             cam_img[0] = tk.PhotoImage(data=b"P6 320 240 255\n" + rgb.tobytes(), format="PPM")
