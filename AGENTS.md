@@ -16,11 +16,35 @@ python run_lamp.py --cad --check     # 모델 로드, 중립 자세, 부호 확�
 python run_lamp.py --cad --motor     # 관절별 왕복: 토크, 추종 오차 (화면 없음)
 python run_lamp.py --cad --sweep     # 135자세 + 연속 동작, 충돌/토크 -> sweep_report.csv
 python example_api.py                # API 예제: 관절, 손, 카메라 이미지(.ppm) 저장
+python example_perception.py         # 가짜 인식(MediaPipe/YOLO 형식) 예제 -> perception.ppm
 ```
 - 코드를 바꾼 뒤에는 최소 `--cad --check`와 `example_api.py`를 돌려 통과를 확인한다. 관절이나 제어를 바꿨다면 `--motor`, `--sweep`도 돌린다.
 - 창 모드(`python run_lamp.py --cad --demo`)는 디스플레이가 필요하다. 헤드리스 환경에서는 실행하지 말 것.
 - Linux 헤드리스에서 카메라 렌더링: `MUJOCO_GL=egl`(또는 `osmesa`)를 설정.
 - macOS 창 모드는 `mjpython`으로 실행해야 한다.
+
+## 팀원 안내 (처음 저장소를 연 팀원에게 에이전트가 먼저 할 일)
+팀원이 "뭐부터 하면 돼?", "설명해줘"처럼 물으면, 또는 대화의 첫 작업이면 아래 순서로 **짧게** 안내한다.
+코드를 바로 고치지 말고, 각 단계에서 팀원의 결정이 필요한 것은 물어본다.
+
+1. **프로젝트 3줄 설명:** 헤드에 LED와 카메라가 달린 4축 스탠드. 카메라로 손(MediaPipe)과 작업 대상(YOLO)을 찾고,
+   손이 빛을 가려 생기는 그림자가 줄어들도록 스탠드 자세를 정하는 것이 목표. 하드웨어가 아직 없어서 이 시뮬에서 먼저 개발한다.
+2. **환경 확인:** 설치 후 `--cad --check`, `example_api.py`, `example_perception.py`를 실행해 결과를 보여 준다.
+   디스플레이가 있으면 `python run_lamp.py --cad --demo`로 창(손 슬라이더, 카메라 화면, 인식 결과 표시)을 띄우게 안내한다.
+3. **데이터 흐름 설명:** 카메라 영상 → 인식(지금은 `fake_perception.py`가 정답을 MediaPipe/YOLO 형식으로 대신 만듦)
+   → **위치 결정 알고리즘(팀이 만들 부분)** → `lamp.set_target(q)` → 서보.
+4. **팀이 정하고 만들 것 (순서 제안):**
+   1. **그림자 지표 정의와 구현:** 무엇을 "그림자"로 볼지(작업 대상 윗면? 손 주변 영역? 빛 범위 밖은?), 어떻게 셀지,
+      점수를 어떻게 합칠지(그림자 + 움직인 양 + 빛 범위 등)를 팀이 정한다. 이 저장소에는 정해진 지표가 없다.
+      시뮬 재료: `lamp.data.site("emitter").xpos`(LED 위치), `lamp.axis()`(광축), `lamp.cfg["led_half_angle_deg"]`(빛 반각),
+      `mujoco.mj_ray(...)`(광선이 무엇에 처음 맞는지), 손/작업대 정답 위치(`fp.hands()[0]["world"]`, `fp.objects()[0]["world"]`).
+      주의: 실물에는 정답 3D 위치가 없으므로, 평가용 지표(정답 사용 가능)와 실물에서 쓸 알고리즘 입력(인식 결과만)을 구분할 것.
+   2. **시나리오(시험 세트):** 손 위치/방향을 시간에 따라 바꾸는 시나리오 몇 개(`lamp.set_hand`)를 만들어 같은 조건으로 반복 비교.
+   3. **위치 결정 알고리즘 v0:** 단순한 규칙(예: 손 반대쪽으로 LED를 기울이기)부터. 입력은 인식 결과(`hands()`, `objects()`)와
+      현재 관절, 출력은 관절 목표 4개. `run_lamp.py`에 넣지 말고 별도 모듈(예: `planner.py`)로.
+   4. **견고성:** `FakePerception(noise_px=..., drop_prob=...)`로 인식 노이즈/실패를 넣어도 알고리즘이 흔들리지 않는지.
+   5. **실물 이식 준비:** 서보 드라이버(PCA9685) 인터페이스, 관절별 부호/오프셋/범위 설정 파일, 실제 MediaPipe/YOLO 연결.
+5. 팀원이 고른 과제부터 진행한다. 결과(지표 값, 그림)를 보여 줄 때는 어떤 조건(손 위치, 노이즈)에서 나온 값인지 함께 적는다.
 
 ## 헤드 카메라 이미지 보는 법
 1. **창 모드:** `python run_lamp.py --cad` 를 실행하면 "스탠드 제어" 창 아래에 헤드 카메라 화면(320x240, 약 10 fps)이
@@ -38,6 +62,22 @@ python example_api.py                # API 예제: 관절, 손, 카메라 이미
 - 코드: `lamp.set_hand((x, y, z), yaw)`(m, rad; yaw 0이면 손가락이 +X), `pos, yaw = lamp.get_hand()`. `lamp.reset()`은 손 위치를 유지한다.
 - 시작 위치/방향은 `config.json`의 `hand_start_mm`, `hand_start_yaw_deg`(기본 180: 손가락이 스탠드 쪽, 손목이 앞), 끄려면 `"show_hand": false`.
 - 실제 손 인식(MediaPipe 등)은 들어 있지 않다. 카메라 이미지에서 손을 찾는 코드는 이 시뮬 이미지로 먼저 시험할 수 있지만, 모양이 단순해서 실제 손과 결과가 다를 수 있다.
+
+## 가짜 인식 (`fake_perception.py`)
+인식이 됐다고 치고, 시뮬의 정답 위치를 실물 인식기와 같은 형식으로 만든다. 알고리즘은 이 출력만 받도록 짜면 나중에 진짜 인식기로 바꿔 끼울 수 있다.
+```python
+from fake_perception import FakePerception, LANDMARK_NAMES
+fp = FakePerception(lamp, width=640, height=480, noise_px=0.0, drop_prob=0.0, seed=0)
+hands = fp.hands()      # MediaPipe Hands 형식 목록(손 없거나 실패면 [])
+objects = fp.objects()  # YOLO 형식 목록
+img = fp.draw(lamp.camera_image(), hands, objects)   # 인식 결과를 그린 이미지
+```
+- `hands()[i]`: `landmarks` (21, 3) 정규화 [x, y, z] (MediaPipe와 같은 21점 순서, `LANDMARK_NAMES`), `pixels` (21, 2),
+  `in_frame`/`visible` (21,) bool(화면 안 / 다른 물체에 안 가림), `handedness` "Right", `score`, `world` (21, 3) 정답 월드 좌표(m, 평가용).
+- `objects()[i]`: `cls`, `conf`, `xyxy` 픽셀, `xyxyn` 정규화, `visible_ratio`(카메라에서 보이는 비율), `world` 정답 중심(m, 평가용).
+- 좌표: 픽셀 원점 왼쪽 위, x 오른쪽, y 아래. z는 손목 기준 상대 깊이(근사). 손 21점은 단순한 시뮬 손 모양에 맞춘 근사 위치라 손가락이 굽지 않는다.
+- `world` 값은 실물에 없다. 실물에서 돌아갈 알고리즘은 `landmarks`/`xyxy` 같은 화면 정보와 관절 각도만 쓰도록 할 것.
+- 창 모드 제어 창의 "인식 결과 표시"로 카메라 화면 위에 점과 사각형을 볼 수 있다.
 
 ## 규칙 (바꾸지 말 것)
 - 단위: 미터, 라디안, 초, N·m (config.json만 mm/g/deg이고 `lamp_model.py`가 변환).

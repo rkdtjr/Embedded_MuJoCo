@@ -335,6 +335,10 @@ def gui(lamp, demo=False, seconds=0.0):
     cam_label = tk.Label(root, text="헤드 카메라")
     cam_label.pack()
     cam_img = [None]
+    from fake_perception import FakePerception
+    percep = FakePerception(lamp)
+    overlay_on = tk.BooleanVar(value=True)
+    tk.Checkbutton(root, text="인식 결과 표시 (가짜 MediaPipe 손 21점 / YOLO 사각형)", variable=overlay_on).pack()
 
     demo_on = tk.BooleanVar(value=demo)
     tk.Checkbutton(root, text="자동 시연", variable=demo_on).pack()
@@ -369,6 +373,8 @@ def gui(lamp, demo=False, seconds=0.0):
         if state["n"] % 5 == 0:
             with viewer.lock():
                 rgb = lamp.camera_image(320, 240)
+                if overlay_on.get():
+                    rgb = percep.draw(rgb)
             cam_img[0] = tk.PhotoImage(data=b"P6 320 240 255\n" + rgb.tobytes(), format="PPM")
             cam_label.configure(image=cam_img[0])
             d = lamp.data

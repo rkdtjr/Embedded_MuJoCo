@@ -19,6 +19,7 @@ python run_lamp.py --cad            # 창 + 슬라이더
 python run_lamp.py --cad --check    # 화면 없이 모델 확인
 python run_lamp.py --cad --motor    # 화면 없이 관절별 왕복 시험
 python example_api.py               # 코드에서 쓰는 예제
+python example_perception.py        # 가짜 인식(MediaPipe/YOLO 형식) 예제
 ```
 - 창 조작: 왼쪽 드래그 회전, 오른쪽 드래그 이동, 휠 확대. 제어 창의 `카메라 전환`으로 헤드 카메라 화면을 볼 수 있습니다.
 - **macOS**에서는 창 모드를 `mjpython run_lamp.py --cad`로 실행해야 합니다(MuJoCo 제약). 화면 없는 모드는 `python`으로 됩니다.
@@ -29,6 +30,7 @@ python example_api.py               # 코드에서 쓰는 예제
 - **손:** 제어 창의 손 슬라이더(앞뒤, 좌우, 높이, 회전)로 움직이거나, 뷰어에서 손을 **더블클릭 → Ctrl + 오른쪽 드래그**합니다. 손은 빛을 가리고 그림자를 만들지만 스탠드와 부딪히지는 않습니다.
 - **카메라 화면:** 제어 창 아래에 헤드 카메라 영상이 실시간으로 나옵니다. 큰 화면을 카메라 시점으로 바꾸려면 `카메라 전환`.
 - 코드에서는 `lamp.set_hand(...)`, `lamp.camera_image()` (아래 표와 `example_api.py` 참고).
+- **가짜 인식:** 하드웨어가 없는 동안 `fake_perception.py`가 손 21점(MediaPipe 형식)과 물체 사각형(YOLO 형식)을 정답에서 만들어 줍니다. 제어 창의 "인식 결과 표시"로 화면에서 볼 수 있습니다. 자세한 내용과 팀의 시작 과제는 `AGENTS.md`.
 
 ## 관절
 
