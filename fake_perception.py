@@ -60,6 +60,7 @@ class FakePerception:
         fovy = np.radians(m.cam_fovy[self.cam])
         self.f = (height / 2) / np.tan(fovy / 2)             # 정사각 픽셀
         self.hand_geoms = {m.geom(i).id for i in range(m.ngeom) if m.geom(i).name.startswith("hand")}
+        self.cam_body = int(m.cam_bodyid[self.cam])            # 카메라가 달린 헤드: 광선이 자기 자신에 맞지 않게 제외
 
     # ---- 카메라 ----
     def project(self, pts):
@@ -80,7 +81,7 @@ class FakePerception:
         out, gid = [], np.array([-1], dtype=np.int32)
         for p in pts:
             vec = p - c
-            dist = mujoco.mj_ray(m, d, c, vec, None, 1, -1, gid)
+            dist = mujoco.mj_ray(m, d, c, vec, None, 1, self.cam_body, gid)
             out.append(dist < 0 or dist > 0.98 or int(gid[0]) in allowed)
         return np.array(out)
 
