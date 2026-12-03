@@ -1,0 +1,72 @@
+# 전동 스탠드 시뮬레이션 (소프트웨어 개발용)
+
+LED와 카메라가 달린 4축 스탠드의 MuJoCo 시뮬레이션입니다. 실제로 출력한 파트의 모양과 무게가 들어 있습니다.
+설계 배경은 `adaptive_lamp_mujoco_spec.md`, 모습은 `renders` 폴더의 그림을 보세요.
+
+## 설치
+Python 3.10 이상.
+```
+python -m venv .venv
+.venv\Scripts\activate            # macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+```
+
+## 실행
+```
+python run_lamp.py --cad --demo     # 창 + 슬라이더, 자동 시연
+python run_lamp.py --cad            # 창 + 슬라이더
+python run_lamp.py --cad --check    # 화면 없이 모델 확인
+python run_lamp.py --cad --motor    # 화면 없이 관절별 왕복 시험
+python example_api.py               # 코드에서 쓰는 예제
+```
+- 창 조작: 왼쪽 드래그 회전, 오른쪽 드래그 이동, 휠 확대. 제어 창의 `카메라 전환`으로 헤드 카메라 화면을 볼 수 있습니다.
+- **macOS**에서는 창 모드를 `mjpython run_lamp.py --cad`로 실행해야 합니다(MuJoCo 제약). 화면 없는 모드는 `python`으로 됩니다.
+- `--cad`를 빼면 단순 상자 모델로 돕니다(빠르지만 무게와 모양이 대략적임).
+- 창 모드는 `run_log.csv`에 관절, 토크, 광축을 기록합니다.
+
+## 관절
+
+| 관절 | 서보 | 움직임 | 축 | 범위 | + 방향 |
+|---|---|---|---|---|---|
+| J1 | MG996R | 좌우 회전 | 수직 | ±90° | 위에서 볼 때 반시계 (+X → +Y) |
+| J2 | MG996R | 팔 상하 | 수평 | -30 ~ +45° | 팔을 올림 |
+| J3 | SG90 | 손목 롤 | 팔 방향 | ±60° | 빛이 +Y(왼쪽)로 기울어짐 |
+| J4 | SG90 | 손목 피치 | 수평 | ±60° | 빛이 앞(+X)으로 기울어짐 |
+
+- 모든 관절 0°: 팔 수평, LED와 카메라가 바로 아래를 봄. J4 = -J2로 두면 팔 높이와 상관없이 수직 아래를 유지합니다.
+- 좌표: 미터, 라디안. 책상 면 z=0, 앞쪽 +X, 왼쪽 +Y, 위 +Z. J2 축 높이 0.28 m, J2~손목 0.23 m.
+- 속도 제한 45°/s, 제어 50 Hz(`config.json`). 서보는 토크 제한이 있는 위치 제어로 모사합니다.
+
+## 코드에서 쓰기 (`run_lamp.py`의 `Lamp`)
+```python
+from run_lamp import Lamp
+lamp = Lamp(cad=True)
+lamp.reset()                               # 0도에서 시작
+lamp.set_target(q)                         # 목표 각도 4개(라디안). 범위 밖은 잘림
+lamp.tick()                                # 제어 1주기(0.02초) 진행
+lamp.data.qpos                             # 현재 각도 4개(라디안)
+lamp.data.actuator_force                   # 서보 토크(N·m)
+lamp.axis()                                # LED 광축 단위벡터(월드)
+lamp.data.site("emitter").xpos             # LED 위치(m)
+lamp.data.site("camera_site").xpos         # 카메라 위치(m)
+lamp.aim((x, y, z))                        # 점 조준 -> (관절 목표, 각도 오차 deg)
+lamp.contacts()                            # 충돌 중인 부품 이름 목록
+```
+카메라 이미지는 `example_api.py`처럼 `mujoco.Renderer(lamp.model, 480, 640)`과 `camera="head_camera"`로 받습니다.
+
+## 실제 하드웨어와 다른 점 (꼭 읽기)
+- **서보 각도 변환은 미정입니다.** 실물은 서보 가운데(보통 90°, 1500 µs)가 시뮬의 0°가 되도록 혼을 달 예정이지만, **서보마다 + 방향이 위 표와 반대일 수 있습니다.** 실물에서 관절마다 부호를 확인하세요.
+- **카메라 보정 안 됨:** 카메라 모듈 3(표준) 도면의 수직 화각 41°를 썼습니다. 렌즈 왜곡, 실제 해상도와 비율, 이미지 회전 방향은 실물로 확인해야 합니다.
+- **조명은 정성적입니다.** 밝기(lux)나 그림자 크기는 실제와 다릅니다.
+- **서보 모델은 가정값입니다.** 게인, 마찰, 유격이 실제와 다르고, 토크 값은 경향만 보세요.
+- 베이스는 책상에 고정된 것으로 계산합니다(넘어짐은 안 봄).
+- 손이나 물체 인식(MediaPipe 등)은 들어 있지 않습니다. `config.json`의 `"show_hand": true`로 손 모양 가림막만 띄울 수 있습니다.
+
+## 파일
+| 파일 | 내용 |
+|---|---|
+| `run_lamp.py` | 시뮬레이션, 창, 시험 |
+| `lamp_model.py` | MuJoCo 모델(XML) 생성 |
+| `config.json` | 관절 범위, 속도, 게인, 카메라/LED 설정 |
+| `cad/` | 출력 파트 메시와 무게(설계 쪽에서 생성, 수정하지 말 것) |
+| `example_api.py` | 코드 예제 |

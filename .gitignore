@@ -1,0 +1,8 @@
+.venv/
+venv/
+__pycache__/
+*.pyc
+lamp.xml
+run_log.csv
+sweep_report.csv
+*.ppm

@@ -1,0 +1,200 @@
+{
+ "bodies": {
+  "yaw_body": {
+   "mass": 0.38640022523237333,
+   "com": [
+    2.8396546748497995e-05,
+    -0.0009763609306726712,
+    0.16666609914608999
+   ],
+   "fullinertia": [
+    0.0031460376735453505,
+    0.0029819247555788147,
+    0.0003836222190580651,
+    -1.0713053977294806e-08,
+    2.9259196117080983e-07,
+    -0.00015394861013480016
+   ]
+  },
+  "arm_body": {
+   "mass": 0.2692861772513233,
+   "com": [
+    -0.027125376832875088,
+    -0.0001562326447628573,
+    0.01308943614942217
+   ],
+   "fullinertia": [
+    7.77973103281091e-05,
+    0.0021686389875640168,
+    0.0021223407761456524,
+    1.1411996403960128e-06,
+    0.00022519333317641479,
+    -5.506894860388943e-07
+   ]
+  },
+  "wrist_body": {
+   "mass": 0.020106412095747806,
+   "com": [
+    -0.012927901816445769,
+    0.01976736930595612,
+    -1.1368683772161603e-16
+   ],
+   "fullinertia": [
+    1.8300348072870498e-05,
+    3.8205679302976785e-06,
+    2.123290399550851e-05,
+    -2.314118818964911e-06,
+    -3.2649848958529016e-19,
+    -3.1208823096377776e-20
+   ]
+  },
+  "head_body": {
+   "mass": 0.017174803585520947,
+   "com": [
+    -1.1368683772161603e-16,
+    0.003999874991032095,
+    -0.007056058297485663
+   ],
+   "fullinertia": [
+    4.531628854475724e-06,
+    1.9065189600197135e-06,
+    5.228801788801347e-06,
+    -3.2747371126218696e-21,
+    -7.512436985714973e-19,
+    -4.590459289916893e-08
+   ]
+  }
+ },
+ "parts": {
+  "01_base": {
+   "level": 0,
+   "printed": true,
+   "mass_g": 293.9
+  },
+  "02_j1_housing": {
+   "level": 0,
+   "printed": true,
+   "mass_g": 114.16
+  },
+  "03_turntable": {
+   "level": 1,
+   "printed": true,
+   "mass_g": 77.98
+  },
+  "04_mast": {
+   "level": 1,
+   "printed": true,
+   "mass_g": 96.34
+  },
+  "05_j2_bracket": {
+   "level": 1,
+   "printed": true,
+   "mass_g": 53.93
+  },
+  "06_arm_main": {
+   "level": 2,
+   "printed": true,
+   "mass_g": 37.99
+  },
+  "07_arm_wrist": {
+   "level": 2,
+   "printed": true,
+   "mass_g": 33.19
+  },
+  "08_counterweight_holder": {
+   "level": 2,
+   "printed": true,
+   "mass_g": 34.56
+  },
+  "09_head": {
+   "level": 4,
+   "printed": true,
+   "mass_g": 13.17
+  },
+  "12_wrist_bracket": {
+   "level": 3,
+   "printed": true,
+   "mass_g": 10.01
+  },
+  "10_pi_plate": {
+   "level": 1,
+   "printed": true,
+   "mass_g": 27.57
+  },
+  "ref_mg996r_j1": {
+   "level": 0,
+   "printed": false,
+   "mass_g": 55
+  },
+  "ref_horn_j1": {
+   "level": 1,
+   "printed": false,
+   "mass_g": 2
+  },
+  "ref_slide_ring": {
+   "level": 1,
+   "printed": false,
+   "mass_g": 6
+  },
+  "ref_mg996r_j2": {
+   "level": 1,
+   "printed": false,
+   "mass_g": 55
+  },
+  "ref_horn_j2": {
+   "level": 2,
+   "printed": false,
+   "mass_g": 2
+  },
+  "11_j2_pin": {
+   "level": 2,
+   "printed": true,
+   "mass_g": 2.96
+  },
+  "ref_sg90": {
+   "level": 2,
+   "printed": false,
+   "mass_g": 9
+  },
+  "ref_sg90_pitch": {
+   "level": 3,
+   "printed": false,
+   "mass_g": 9
+  },
+  "ref_camera_module3": {
+   "level": 4,
+   "printed": false,
+   "mass_g": 4
+  },
+  "ref_raspberry_pi": {
+   "level": 1,
+   "printed": false,
+   "mass_g": 50
+  },
+  "ref_coins_500won": {
+   "level": 2,
+   "printed": false,
+   "mass_g": 138.6
+  },
+  "ref_m3x12_level0": {
+   "level": 0,
+   "printed": false,
+   "mass_g": 8.79
+  },
+  "ref_m3x12_level1": {
+   "level": 1,
+   "printed": false,
+   "mass_g": 17.58
+  },
+  "ref_m3x12_level2": {
+   "level": 2,
+   "printed": false,
+   "mass_g": 10.99
+  },
+  "ref_m3x12_level3": {
+   "level": 3,
+   "printed": false,
+   "mass_g": 1.1
+  }
+ }
+}
