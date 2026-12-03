@@ -36,7 +36,7 @@ python example_api.py                # API 예제: 관절, 손, 카메라 이미
 - MuJoCo mocap 물체 `hand`(손바닥 + 손가락 5 + 손목). 물리 충돌 없음: 빛을 가리고 그림자를 만들며 카메라에 보이기만 한다.
 - 창 모드: 제어 창의 손 슬라이더(X, Y, Z mm, 회전 deg)로 옮기거나, 뷰어에서 손을 **더블클릭해 선택한 뒤 Ctrl + 오른쪽 드래그**.
 - 코드: `lamp.set_hand((x, y, z), yaw)`(m, rad; yaw 0이면 손가락이 +X), `pos, yaw = lamp.get_hand()`. `lamp.reset()`은 손 위치를 유지한다.
-- 시작 위치는 `config.json`의 `hand_start_mm`, 끄려면 `"show_hand": false`.
+- 시작 위치/방향은 `config.json`의 `hand_start_mm`, `hand_start_yaw_deg`(기본 180: 손가락이 스탠드 쪽, 손목이 앞), 끄려면 `"show_hand": false`.
 - 실제 손 인식(MediaPipe 등)은 들어 있지 않다. 카메라 이미지에서 손을 찾는 코드는 이 시뮬 이미지로 먼저 시험할 수 있지만, 모양이 단순해서 실제 손과 결과가 다를 수 있다.
 
 ## 규칙 (바꾸지 말 것)

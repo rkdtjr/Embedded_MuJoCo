@@ -91,7 +91,7 @@ def build_xml(cfg):
     fingers = "".join(
         f'<geom name="hand_finger{i}" type="capsule" fromto="{mm(40, y, 0, 40 + n, y, -4)}" size="{mm(8)}" {skin}/>'
         for i, (y, n) in enumerate(((-27, 58), (-9, 70), (9, 66), (27, 52))))
-    hand = f"""<body name="hand" mocap="true" pos="{mm(hx, hy, hz)}">
+    hand = f"""<body name="hand" mocap="true" pos="{mm(hx, hy, hz)}" euler="0 0 {cfg.get('hand_start_yaw_deg', 0)}">
       <geom name="hand_palm" type="ellipsoid" size="{mm(45, 40, 12)}" {skin}/>
       {fingers}
       <geom name="hand_thumb" type="capsule" fromto="{mm(10, 38, -2, 40, 62, -6)}" size="{mm(9)}" {skin}/>
