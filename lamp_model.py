@@ -149,12 +149,12 @@ def build_xml(cfg):
             {box("head_ear_L", (0, 25, 0.25), (36, 4, 15.5))}
             {box("head_ear_R", (0, -20, 0.25), (16, 4, 15.5))}
             <geom name="led" type="cylinder" pos="{mm(0, -10, -18.5)}" size="{mm(7, 1)}" mass="{led_m / 1000}" rgba="1 0.95 0.5 1"/>
-            {box("camera_housing", (0, 10, -14.25), (25, 24, 11.5), cam_m, black)}
+            {box("camera_housing", (-2.47, 10, -14.35), (23.9, 25, 11.3), cam_m, black)}
             <site name="head_pivot" size="0.003"/>
             <site name="emitter" pos="{mm(0, -10, -20)}" size="0.003" rgba="1 1 0 1"/>
             <site name="camera_site" pos="{mm(0, 10, -20)}" size="0.003" rgba="1 0 0 1"/>
             <light name="led_light" mode="fixed" pos="{mm(0, -10, -20)}" dir="0 0 -1" cutoff="{cfg["led_half_angle_deg"]}" exponent="5" castshadow="true" attenuation="1 0 0" diffuse="0.9 0.88 0.8" specular="0.1 0.1 0.1"/>
-            <camera name="head_camera" pos="{mm(0, 10, -20)}" fovy="{cfg["camera_fovy_deg"]}"/>
+            <camera name="head_camera" pos="{mm(0, 10, -20)}" xyaxes="0 -1 0 1 0 0" fovy="{cfg["camera_fovy_deg"]}"/>
           </body>
         </body>
       </body>

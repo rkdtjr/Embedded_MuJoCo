@@ -24,7 +24,7 @@
   "frictionloss": [0.0, 0.008, 0.0, 0.0],
   "speed_limit_deg_s": 45,
   "control_hz": 50,
-  "led_half_angle_deg": 35,
+  "led_half_angle_deg": 70,
   "camera_fovy_deg": 41,
   "workpiece_xy_mm": [220, 0],
   "show_hand": true,

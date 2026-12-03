@@ -31,6 +31,8 @@ def cad_model(xml):
             g.group = 3                      # 충돌용 단순 형상은 숨김(뷰어에서 3 키)
     assets = {}
     for name, p in info["parts"].items():
+        if name == "ref_led_space":          # 설계용 빈 공간 표시. 그리면 LED 빛을 가린다
+            continue
         assets[name + ".stl"] = (cad / "mesh" / f"{name}.stl").read_bytes()  # 한글 경로 대응
         spec.add_mesh(name=name, file=name + ".stl", scale=[0.001] * 3)
         spec.body(owner[p["level"]]).add_geom(
