@@ -85,12 +85,18 @@ def build_xml(cfg):
                 f'forcelimited="true" forcerange="-{cap} {cap}"/>')
 
     wx, wy = cfg["workpiece_xy_mm"]
-    hand = ""
-    if cfg["show_hand"]:
-        hand = (f'<geom name="hand_palm" type="ellipsoid" pos="{mm(wx, wy - 40, 60)}" '
-                f'size="{mm(40, 45, 12)}" rgba="0.9 0.7 0.6 1" contype="0" conaffinity="0"/>'
-                f'<geom name="hand_finger" type="capsule" fromto="{mm(wx, wy - 10, 60, wx, wy + 50, 50)}" '
-                f'size="{mm(8)}" rgba="0.9 0.7 0.6 1" contype="0" conaffinity="0"/>')
+    # 사용자가 움직이는 손(mocap: 물리 영향 없이 위치를 직접 정함). 손바닥이 아래, 손가락이 +X.
+    hx, hy, hz = cfg["hand_start_mm"]
+    skin = 'rgba="0.93 0.74 0.62 1" contype="0" conaffinity="0" mass="0"'
+    fingers = "".join(
+        f'<geom name="hand_finger{i}" type="capsule" fromto="{mm(40, y, 0, 40 + n, y, -4)}" size="{mm(8)}" {skin}/>'
+        for i, (y, n) in enumerate(((-27, 58), (-9, 70), (9, 66), (27, 52))))
+    hand = f"""<body name="hand" mocap="true" pos="{mm(hx, hy, hz)}">
+      <geom name="hand_palm" type="ellipsoid" size="{mm(45, 40, 12)}" {skin}/>
+      {fingers}
+      <geom name="hand_thumb" type="capsule" fromto="{mm(10, 38, -2, 40, 62, -6)}" size="{mm(9)}" {skin}/>
+      <geom name="hand_wrist" type="capsule" fromto="{mm(-40, 0, 2, -110, 0, 20)}" size="{mm(22)}" {skin}/>
+    </body>""" if cfg["show_hand"] else ""
 
     black = "0.12 0.13 0.15 1"
     return f"""<!-- lamp_model.py가 생성한 파일. 직접 고치지 말고 config.json을 수정할 것. -->

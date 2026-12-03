@@ -1,6 +1,6 @@
 """스탠드 시뮬레이션.
 
-python run_lamp.py           뷰어 + 슬라이더 (--cad: CAD 형상/질량, --demo: 자동 시연)
+python run_lamp.py           뷰어 + 슬라이더 + 손 + 카메라 화면 (--cad: CAD 형상/질량, --demo: 자동 시연)
 python run_lamp.py --check   모델 로드와 중립 자세 검사만(화면 없음)
 python run_lamp.py --motor   관절별 왕복 시험(화면 없음)
 python run_lamp.py --sweep   135개 자세 + 연속 스윕, sweep_report.csv 저장(화면 없음)
@@ -59,13 +59,44 @@ class Lamp:
         self.target = np.zeros(self.model.nu)
         self.steps_per_ctrl = round(1 / self.cfg["control_hz"] / self.model.opt.timestep)
         self.max_step = np.radians(self.cfg["speed_limit_deg_s"]) / self.cfg["control_hz"]
+        self.hand = self.model.body("hand").mocapid[0] if self.cfg["show_hand"] else -1
         mujoco.mj_forward(self.model, self.data)
+
+    # ---- 손(사용자가 움직이는 장애물) ----
+    def set_hand(self, pos, yaw=0.0):
+        """손 위치(m, 손바닥 중심)와 방향(rad, Z축 회전, 0이면 손가락이 +X)."""
+        self.data.mocap_pos[self.hand] = pos
+        self.data.mocap_quat[self.hand] = (np.cos(yaw / 2), 0, 0, np.sin(yaw / 2))
+
+    def get_hand(self):
+        q = self.data.mocap_quat[self.hand]
+        return self.data.mocap_pos[self.hand].copy(), 2 * np.arctan2(q[3], q[0])
+
+    # ---- 헤드 카메라 ----
+    def camera_image(self, width=640, height=480):
+        """헤드 카메라 RGB 이미지 (height, width, 3) uint8. 현재 상태를 그린다."""
+        if getattr(self, "_renderer", None) is None or self._renderer.width != width \
+                or self._renderer.height != height:
+            self._renderer = mujoco.Renderer(self.model, height, width)
+        mujoco.mj_forward(self.model, self.data)
+        self._renderer.update_scene(self.data, camera="head_camera")
+        return self._renderer.render()
+
+    @staticmethod
+    def save_ppm(rgb, path):
+        """추가 라이브러리 없이 이미지를 저장(PPM). 이미지 뷰어, GIMP, PIL로 열린다."""
+        h, w, _ = rgb.shape
+        with open(path, "wb") as f:
+            f.write(f"P6 {w} {h} 255\n".encode() + rgb.tobytes())
 
     def set_target(self, q):
         self.target = np.clip(q, self.limits[:, 0], self.limits[:, 1])
 
     def reset(self, q=(0, 0, 0, 0)):
+        hand = self.get_hand() if self.hand >= 0 else None
         mujoco.mj_resetData(self.model, self.data)
+        if hand is not None:
+            self.set_hand(*hand)
         self.data.qpos[:] = q
         self.data.ctrl[:] = q
         self.set_target(np.array(q, float))
@@ -223,7 +254,7 @@ def motor(lamp):
                   f"포화 {'있음' if saturated else '없음'}")
 
 
-def gui(lamp, demo=False):
+def gui(lamp, demo=False, seconds=0.0):
     import tkinter as tk
     import mujoco.viewer
 
@@ -270,6 +301,39 @@ def gui(lamp, demo=False):
                 viewer.cam.type = mujoco.mjtCamera.mjCAMERA_FIXED
                 viewer.cam.fixedcamid = lamp.model.camera("head_camera").id
 
+    # 손: 슬라이더로 옮기거나, 뷰어에서 손을 더블클릭해 선택한 뒤 Ctrl + 오른쪽 드래그
+    hand_sl, hand_last = [], [None]
+    if lamp.hand >= 0:
+        hf = tk.LabelFrame(root, text="손 (뷰어: 손 더블클릭 → Ctrl+오른쪽 드래그)")
+        hf.pack(padx=4, pady=4)
+        (px, py, pz), yaw = lamp.get_hand()
+        for text, lo, hi, v in (("X 앞뒤 mm", 0, 400, px * 1000), ("Y 좌우 mm", -250, 250, py * 1000),
+                                ("Z 높이 mm", 15, 300, pz * 1000), ("회전 deg", -180, 180, np.degrees(yaw))):
+            s = tk.Scale(hf, label=text, from_=lo, to=hi, resolution=1, orient="horizontal", length=320)
+            s.set(round(v))
+            s.pack()
+            hand_sl.append(s)
+
+    def hand_sync():
+        """슬라이더가 바뀌면 손을 옮기고, 뷰어에서 끌어 옮겼으면 슬라이더를 따라가게 한다."""
+        if not hand_sl:
+            return
+        vals = [s.get() for s in hand_sl]
+        if vals != hand_last[0]:
+            lamp.set_hand(np.array(vals[:3]) / 1000, np.radians(vals[3]))
+        else:
+            (px, py, pz), yaw = lamp.get_hand()
+            now = [round(px * 1000), round(py * 1000), round(pz * 1000), round(np.degrees(yaw))]
+            if now != vals:
+                for s, v in zip(hand_sl, now):
+                    s.set(v)
+                vals = [s.get() for s in hand_sl]
+        hand_last[0] = vals
+
+    cam_label = tk.Label(root, text="헤드 카메라")
+    cam_label.pack()
+    cam_img = [None]
+
     demo_on = tk.BooleanVar(value=demo)
     tk.Checkbutton(root, text="자동 시연", variable=demo_on).pack()
     poses = [(0, 0, 0, 0), (60, 0, 0, 0), (-60, 0, 0, 0), (0, 40, 0, -40), (0, -25, 0, 25),
@@ -288,18 +352,23 @@ def gui(lamp, demo=False):
     state = {"n": 0, "next": time.perf_counter()}
 
     def loop():
-        if not viewer.is_running():
+        if not viewer.is_running() or (seconds and time.perf_counter() - t0 > seconds):
             root.destroy()
             return
         if demo_on.get():
             show(np.radians(poses[int(lamp.data.time / 3) % len(poses)]))
         with viewer.lock():
+            hand_sync()
             lamp.set_target(np.radians([s.get() for s in sliders]))
             lamp.tick()
         state["n"] += 1
         if state["n"] % 2 == 0:
             viewer.sync()
         if state["n"] % 5 == 0:
+            with viewer.lock():
+                rgb = lamp.camera_image(320, 240)
+            cam_img[0] = tk.PhotoImage(data=b"P6 320 240 255\n" + rgb.tobytes(), format="PPM")
+            cam_label.configure(image=cam_img[0])
             d = lamp.data
             hits = lamp.contacts()
             head = d.site("head_pivot").xpos * 1000
@@ -315,10 +384,14 @@ def gui(lamp, demo=False):
         state["next"] = max(state["next"] + period, time.perf_counter() - 0.1)
         root.after(max(1, int((state["next"] - time.perf_counter()) * 1000)), loop)
 
+    t0 = time.perf_counter()
     loop()
     try:
         root.mainloop()
     finally:
+        if getattr(lamp, "_renderer", None) is not None:   # 창보다 먼저 정리(GLFW 경고 방지)
+            lamp._renderer.close()
+            lamp._renderer = None
         viewer.close()
         log.close()
 
@@ -330,6 +403,7 @@ if __name__ == "__main__":
     p.add_argument("--sweep", action="store_true")
     p.add_argument("--cad", action="store_true")
     p.add_argument("--demo", action="store_true")
+    p.add_argument("--seconds", type=float, default=0, help="창 모드를 이 시간 뒤 자동 종료(시험용)")
     a = p.parse_args()
     lamp = Lamp(cad=a.cad)
     if a.check:
@@ -339,4 +413,4 @@ if __name__ == "__main__":
     if a.sweep:
         sweep(lamp)
     if not (a.check or a.motor or a.sweep):
-        gui(lamp, a.demo)
+        gui(lamp, a.demo, a.seconds)

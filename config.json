@@ -27,5 +27,6 @@
   "led_half_angle_deg": 35,
   "camera_fovy_deg": 41,
   "workpiece_xy_mm": [220, 0],
-  "show_hand": false
+  "show_hand": true,
+  "hand_start_mm": [230, -60, 90]
 }
