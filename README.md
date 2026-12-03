@@ -2,6 +2,7 @@
 
 LED와 카메라가 달린 4축 스탠드의 MuJoCo 시뮬레이션입니다. 실제로 출력한 파트의 모양과 무게가 들어 있습니다.
 설계 배경은 `adaptive_lamp_mujoco_spec.md`, 모습은 `renders` 폴더의 그림을 보세요.
+코딩 에이전트(Codex 등)는 `AGENTS.md`의 지침을 따릅니다.
 
 ## 설치
 Python 3.10 이상.
