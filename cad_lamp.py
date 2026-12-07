@@ -36,8 +36,13 @@ CAM = dict(w=25.0, h=23.862, t=1.12, lens_from_bottom=14.4, hole_rows=(2.0, 14.5
            total=11.3, back=2.75)
 PRINT_LIMIT = (236, 236, 236)   # 프린터 256^3에서 사방 10 mm 여유
 FIT = 0.3                # 편측 여유: 서보 주머니
+SG_SLOT = 7.0            # SG90 양날 혼 홈 폭(2026-12-07 사용자 요청으로 6 -> 7)
+SG_HUB = 8.0             # SG90 혼 가운데 둥근 부분 여유 지름
 FIT_FIX = 0.2            # 편측 여유: 끼워서 나사로 고정하는 곳(기둥-브래킷, 암 이음)
 FIT_TURN = 0.2           # 편측 여유: 도는 곳(J2 핀)
+J2_BORE = 7.0            # 06 축 가운데 관통 구멍: 서보 축 끝, 가운데 나사 머리, 드라이버 통로
+PIN_D = 16.1 - 2 * 0.2   # 11 핀 축 지름(브래킷 구멍 16.1, 06 소켓 16.1에서 편측 0.2)
+PIN_SCREWS = [(10 * math.cos(math.radians(a)), 10 * math.sin(math.radians(a))) for a in (45, 225)]
 FIT_SLIDE = 0.3          # 편측 여유: 미는 곳(도브테일, 무게추 홀더)
 
 
@@ -69,24 +74,43 @@ def dovetail(z0, z1, gap=0.0):
     return Pos(0, 0, z0) * extrude(Polygon(*pts, align=None), amount=z1 - z0, dir=(0, 0, 1))
 
 
-def screw(axis, x, y, z, sign):
+def screw(axis, x, y, z, sign, length=12):
     """M3x12. (x, y, z)는 머리 밑면, sign은 나사 끝이 향하는 쪽. 몸통은 2.7로 그려 자가체결 물림을 제외."""
     f = {"x": lambda d, a, b: cx(d, y, z, a, b), "y": lambda d, a, b: cy(d, x, z, a, b),
          "z": lambda d, a, b: cz(d, x, y, a, b)}[axis]
     p = {"x": x, "y": y, "z": z}[axis]
-    return (f(2.7, *sorted((p - 1 * sign, p + 12 * sign)))
+    return (f(2.7, *sorted((p - 1 * sign, p + length * sign)))
             + f(5.5, *sorted((p - 3 * sign, p))))
 
 
 # ---------- 구매품(위치 확인용) ----------
-def mg996r_j1(z0=8.0):
+# J1 MG996R 실측(2026-12-07): 바닥~귀 밑면 30, 귀 두께 2, 귀 위 경사 1, 그 위 2 -> 몸체 높이 35,
+# 몸체 윗면~톱니 축 끝 6.5. 금속 원형 혼(Ø20, 판 2.5, 전체 4.5) 바깥면은 축 끝 높이로 가정(혼 도착 후 실측 필요).
+J1 = dict(tab_z=30.0, tab_t=2.0, top=35.0, spline=41.5)
+J1_RAISE = 2.0                       # 서보를 바닥판 위로 올리는 높이(02 천장 아랫면 46과 1 mm 여유)
+J1_Z0 = 8.0 + J1_RAISE               # 서보 바닥 z
+J1_HORN_TOP = J1_Z0 + J1["spline"]   # 금속 혼 바깥면 z (가정)
+J1_SPACER = 8.0 + MG["face"] - J1_HORN_TOP   # 혼과 03 턴테이블 혼 자리 사이를 채우는 두께
+
+
+def mg996r_j1(z0=J1_Z0):
     c = -MG["off"]
-    s = bx(c - MG["l"] / 2, c + MG["l"] / 2, -MG["w"] / 2, MG["w"] / 2, z0, z0 + MG["top"])
+    s = bx(c - MG["l"] / 2, c + MG["l"] / 2, -MG["w"] / 2, MG["w"] / 2, z0, z0 + J1["top"])
     s += bx(c - MG["tab_l"] / 2, c + MG["tab_l"] / 2, -MG["w"] / 2, MG["w"] / 2,
-            z0 + MG["tab_z"], z0 + MG["tab_z"] + MG["tab_t"])
+            z0 + J1["tab_z"], z0 + J1["tab_z"] + J1["tab_t"])
     for a, b in itertools.product((-1, 1), (-1, 1)):
-        s -= cz(4.4, c + a * MG["hole_l"] / 2, b * MG["hole_w"] / 2, z0 + MG["tab_z"] - 1, z0 + MG["tab_z"] + 4)
-    return s + cz(9, 0, 0, z0 + MG["top"] - 1, z0 + MG["face"] - MG["horn_t"])
+        s -= cz(4.4, c + a * MG["hole_l"] / 2, b * MG["hole_w"] / 2, z0 + J1["tab_z"] - 1, z0 + J1["tab_z"] + 4)
+    return s + cz(9, 0, 0, z0 + J1["top"] - 1, J1_HORN_TOP - MG["horn_t"])
+
+
+def j1_spacer(t=None):
+    """금속 혼과 03 턴테이블 사이 스페이서. 두께는 혼 실측 후 골라 쓴다(hardware/extras에 여러 두께)."""
+    t = J1_SPACER if t is None else t
+    top = 8.0 + MG["face"]
+    p = cz(MG["horn_d"], 0, 0, top - t, top) - cz(7, 0, 0, top - t - 1, top + 1)
+    for x, y in around(MG["horn_r"], start=0):
+        p -= cz(3.4, x, y, top - t - 1, top + 1)
+    return p
 
 
 J2_FACE = 8.0                       # 혼 바깥면 y
@@ -125,12 +149,14 @@ def sg90():
 def base():
     p = bx(-90, 90, -80, 80, 0, 8)
     c = -MG["off"]
+    w, half = MG["w"] / 2 + FIT, MG["l"] / 2 + FIT
+    p += bx(c - half, c + half, -w, w, 7, J1_Z0)              # 서보를 올려 주는 받침
     for s in (-1, 1):
         a = c + s * (MG["l"] / 2 + FIT)
         b = c + s * (MG["tab_l"] / 2 + 1)
-        p += bx(min(a, b), max(a, b), -MG["w"] / 2, MG["w"] / 2, 7, 8 + MG["tab_z"])
+        p += bx(min(a, b), max(a, b), -MG["w"] / 2, MG["w"] / 2, 7, J1_Z0 + J1["tab_z"])
     for s, t in itertools.product((-1, 1), (-1, 1)):
-        p -= cz(2.8, c + s * MG["hole_l"] / 2, t * MG["hole_w"] / 2, 14, 40)
+        p -= cz(2.8, c + s * MG["hole_l"] / 2, t * MG["hole_w"] / 2, J1_Z0 + J1["tab_z"] - 9, J1_Z0 + J1["tab_z"] + 1)
         p -= cz(3.4, s * 80, t * 70, -1, 9)
     for x, y in around(54):
         p -= cz(2.8, x, y, -1, 9)
@@ -188,6 +214,8 @@ def j2_bracket():
     for s, t in itertools.product((-1, 1), (-1, 1)):
         p -= cy(2.8, t * MG["hole_w"] / 2, c + s * MG["hole_l"] / 2, 14, J2_TAB + 1)
     p -= cy(16.1, 0, H, -19, -12)             # 축 핀 자리
+    for x, z in PIN_SCREWS:
+        p -= cy(2.8, x, H + z, -19, -12)      # 11 핀 고정 M3x8
     for x, z in around(MG["horn_r"], start=0):
         p -= cy(6.2, x, H + z, -19, -12)      # 혼 나사 드라이버 통로
     for y in (-8, 8):
@@ -200,7 +228,8 @@ def arm_main():
     for a, b in ((-101, -18), (18, 111)):
         p -= bx(a, b, -8.4, 8.4, H - 5.9, H + 5.9)
     p -= cy(MG["horn_d"] + 1, 0, H, J2_FACE, 11)
-    p -= cy(2.8, 0, H, -11, -2)               # 축 핀 나사
+    p -= cy(J2_BORE, 0, H, -11, 11)           # 가운데 관통: 서보 축 끝과 가운데 나사, 드라이버 통로
+    p -= cy(PIN_D + 0.4, 0, H, -11, -3)       # 11 핀 소켓(06은 고정된 핀 위에서 돈다). 깊이 여유로 06이 축 방향 ±2 mm 이동
     for x, z in around(MG["horn_r"], start=0):
         p -= cy(3.4, x, H + z, -11, 11)
         p -= cy(6.2, x, H + z, -11, -1.5)
@@ -268,7 +297,8 @@ def wrist_bracket():
     p = bx(f, f + 4, -29, P_TAB, H - 9.5, H + 9.5)
     p += bx(f, L + 13, P_TAB - 3, P_TAB, H - 9.5, H + 9.5)
     p += bx(f, L + 7, -29, -26, H - 9.5, H + 9.5)
-    p -= bx(f - 1, f + 1.5, -17, 17, H - 3, H + 3)     # 롤 SG90 양날 혼 자리
+    p -= bx(f - 1, f + 1.5, -17, 17, H - SG_SLOT / 2, H + SG_SLOT / 2)   # 롤 SG90 양날 혼 자리
+    p -= cx(SG_HUB, 0, H, f - 1, f + 1.5)                                # 혼 가운데 둥근 부분
     p -= cx(5, 0, H, f - 1, f + 5)                     # 롤 혼 중심 나사(헤드 조립 전에 앞에서)
     for y in (-12, 12):
         p -= cx(1.2, y, H, f - 1, f + 5)
@@ -320,7 +350,8 @@ def head():
     p += bx(L - 8, L + 8, -22, -18, H - 7.5, H + 8)
     p += cy(8, L, H, -25.5, -21)
     p -= cy(2.8, L, H, -27, -17)                       # M3 축 나사
-    p -= bx(L - 17, L + 17, P_FACE, 28, H - 3, H + 3)  # 피치 SG90 양날 혼 자리
+    p -= bx(L - 17, L + 17, P_FACE, 28, H - SG_SLOT / 2, H + SG_SLOT / 2)   # 피치 SG90 양날 혼 자리
+    p -= cy(SG_HUB, L, H, P_FACE, 28)                                     # 혼 가운데 둥근 부분
     p -= cy(5, L, H, 22, 28)                           # 혼 중심 나사
     for x in (-12, 12):
         p -= cy(1.2, L + x, H, 22, 28)
@@ -349,26 +380,30 @@ def pi_plate():
 
 
 def j2_pin():
-    """암에 M3로 고정되어 브래킷 구멍(16.1) 안에서 도는 축 핀."""
-    p = cy(16.1 - 2 * FIT_TURN, 0, H, -18.9, -10) + cy(24, 0, H, -20.8, -18.8)
-    return p - cy(3.4, 0, H, -21, -9) - cy(6.2, 0, H, -21, -15)
+    """05 브래킷 바깥면에 M3x8 두 개로 고정되는 축 핀. 06 암이 이 핀 위에서 돌고,
+    가운데 Ø7 구멍으로 드라이버를 넣어 서보 가운데 나사를 조인다."""
+    p = cy(PIN_D, 0, H, -18.9, -5.2) + cy(28, 0, H, -20.8, -18.8)
+    p -= cy(J2_BORE, 0, H, -21, -5)
+    for x, z in PIN_SCREWS:
+        p -= cy(3.4, x, H + z, -21, -18.5)
+    return p
 
 
 def screws(level):
     c = -MG["off"]
     if level == 0:
-        s = [screw("z", c + a * MG["hole_l"] / 2, b * MG["hole_w"] / 2, 8 + MG["tab_z"] + MG["tab_t"], -1)
+        s = [screw("z", c + a * MG["hole_l"] / 2, b * MG["hole_w"] / 2, J1_Z0 + J1["tab_z"] + J1["tab_t"], -1, length=8)
              for a, b in itertools.product((-1, 1), (-1, 1))]
         return s + [screw("z", x, y, 12, -1) for x, y in around(54)]
     if level == 1:
-        s = [screw("z", x, y, 64, -1) for x, y in around(MG["horn_r"], start=0)]
+        s = [screw("z", x, y, 64, -1, length=16) for x, y in around(MG["horn_r"], start=0)]   # J1 혼: M3x16
         s += [screw("z", x, y, 65, -1) for x, y in itertools.product((-27, 27), (-27, 27))]
         s += [screw("x", a * 17.5, y, 230, -a) for a, y in itertools.product((-1, 1), (-8, 8))]
+        s += [screw("y", x, -20.8, H + z, 1, length=8) for x, z in PIN_SCREWS]     # 11 핀 고정 M3x8
         return s + [screw("y", b * MG["hole_w"] / 2, J2_TAB + MG["tab_t"], H + c + a * MG["hole_l"] / 2, -1)
                     for a, b in itertools.product((-1, 1), (-1, 1))]
     if level == 2:
         s = [screw("y", x, -1.5, H + z, 1) for x, z in around(MG["horn_r"], start=0)]
-        s += [screw("y", 0, -15, H, 1)]
         s += [screw("z", x, 0, H + 7.5, -1) for x in (88, 102)]
         s += [screw("z", -CW_X, 0, H - 19.5, 1)]
         return s + [screw("y", -CW_X, a * 17, H + 39.5, -a) for a in (-1, 1)]
@@ -390,13 +425,14 @@ PARTS = {
     "07_arm_wrist": (arm_wrist, 2, True), "08_counterweight_holder": (counterweight_holder, 2, True),
     "09_head": (head, 4, True), "12_wrist_bracket": (wrist_bracket, 3, True), "10_pi_plate": (pi_plate, 1, True),
     "ref_mg996r_j1": (mg996r_j1, 0, False),
-    "ref_horn_j1": (lambda: horn_mg(cz(MG["horn_d"], 0, 0, 8 + MG["face"] - MG["horn_t"], 8 + MG["face"]),
+    "14_j1_spacer": (j1_spacer, 1, True),
+    "ref_horn_j1": (lambda: horn_mg(cz(MG["horn_d"], 0, 0, J1_HORN_TOP - MG["horn_t"], J1_HORN_TOP),
                                     lambda x, y: cz(3, x, y, 40, 70)), 1, False),
     "ref_slide_ring": (lambda: cz(92, 0, 0, 51, 52) - cz(60, 0, 0, 50, 53), 1, False),
     "ref_mg996r_j2": (mg996r_j2, 1, False),
     "ref_horn_j2": (lambda: horn_mg(cy(20, 0, H, J2_FACE, J2_FACE + MG["horn_t"]),
                                     lambda x, z: cy(3, x, H + z, 7, 12)), 2, False),
-    "11_j2_pin": (j2_pin, 2, True),
+    "11_j2_pin": (j2_pin, 1, True),
     "ref_sg90": (sg90, 2, False), "ref_sg90_pitch": (sg90_pitch, 3, False),
     "ref_camera_module3": (camera_module3, 4, False),
     "ref_led_space": (led_space, 4, False),

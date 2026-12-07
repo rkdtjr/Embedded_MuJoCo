@@ -167,7 +167,7 @@ class FakePerception:
         for o in objects:
             x1, y1, x2, y2 = o["xyxy"] * [sx, sy, sx, sy]
             for a, b in (((x1, y1), (x2, y1)), ((x2, y1), (x2, y2)), ((x2, y2), (x1, y2)), ((x1, y2), (x1, y1))):
-                _line(img, a, b, (40, 120, 255))
+                _line(img, a, b, (255, 0, 200))
         for h in hands:
             p = h["pixels"] * [sx, sy]
             for i, j in HAND_CONNECTIONS:
