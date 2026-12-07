@@ -6,3 +6,9 @@ lamp.xml
 run_log.csv
 sweep_report.csv
 *.ppm
+
+# cad_lamp.py ?? ??(???? hardware/? ??)
+cad/step/
+cad/stl/
+cad/lamp_assembly.step
+cad/parts_report.csv

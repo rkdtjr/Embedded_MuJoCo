@@ -108,6 +108,7 @@ img = fp.draw(lamp.camera_image(), hands, objects)   # 인식 결과를 그린 �
 
 ## 건드리지 말 것
 - `cad/` (메시와 `cad_sim.json`): 실제 출력 파트에서 생성된 값. 형상/무게가 바뀌면 설계 쪽(저장소 소유자)이 다시 생성한다. 시뮬레이션 코드에서 우회하지 말 것.
+- `hardware/`(출력용 STEP/STL), `cad_lamp.py`(CAD 생성 코드): 설계 쪽(저장소 소유자)이 관리한다. `cad_lamp.py`를 실행하면 `cad/mesh`, `cad/cad_sim.json`이 다시 만들어진다(build123d 필요, `requirements-cad.txt`).
 - `config.json`의 기구 치수(링크 길이, 높이, 무게)는 실물에 맞춰져 있다. 제어 게인, 속도 제한은 바꿔도 되지만 이유를 커밋 메시지에 남길 것.
 
 ## 코드 구조
