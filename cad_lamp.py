@@ -43,6 +43,8 @@ FIT_TURN = 0.2           # 편측 여유: 도는 곳(J2 핀)
 J2_BORE = 7.0            # 06 축 가운데 관통 구멍: 서보 축 끝, 가운데 나사 머리, 드라이버 통로
 PIN_D = 16.1 - 2 * 0.2   # 11 핀 축 지름(브래킷 구멍 16.1, 06 소켓 16.1에서 편측 0.2)
 PIN_SCREWS = [(10 * math.cos(math.radians(a)), 10 * math.sin(math.radians(a))) for a in (45, 225)]
+HORN_SEAT_J2 = -2.5      # 06: 혼 나사(M3x15) 머리 면 y. 실측 혼(47)이면 스페이서 없이 2.5 mm 물리고, 끝이 서보 윗면(40.7)에 안 닿음
+HORN_SEAT_J1 = 62.5      # 03: 혼 나사(M3x15) 머리가 앉는 면 z (예전 돌출 윗면 64에서 1.5 mm 깊게)
 FIT_SLIDE = 0.3          # 편측 여유: 미는 곳(도브테일, 무게추 홀더)
 
 
@@ -85,12 +87,26 @@ def screw(axis, x, y, z, sign, length=12):
 
 # ---------- 구매품(위치 확인용) ----------
 # J1 MG996R 실측(2026-12-07): 바닥~귀 밑면 30, 귀 두께 2, 귀 위 경사 1, 그 위 2 -> 몸체 높이 35,
-# 몸체 윗면~톱니 축 끝 6.5. 금속 원형 혼(Ø20, 판 2.5, 전체 4.5) 바깥면은 축 끝 높이로 가정(혼 도착 후 실측 필요).
-J1 = dict(tab_z=30.0, tab_t=2.0, top=35.0, spline=41.5)
-J1_RAISE = 2.0                       # 서보를 바닥판 위로 올리는 높이(02 천장 아랫면 46과 1 mm 여유)
+# 몸체 윗면~톱니 축 끝 6.5.
+# 혼 바깥면 높이(서보 바닥 기준): J2 실측에서 역산. v3 05(귀 안쪽면 y=26.5, 귀 위 1 mm 돌기 때문에 1 mm 덜 들어감)에서
+# 동봉 혼 바깥면이 브래킷 안쪽 면(y=12.5)과 같았음 -> 서보 바닥 y = 26.5 + 1 + 32 = 59.5 -> 동봉 혼 바깥면 47.
+# 금속 혼은 서보 쪽 돌출이 1 mm 짧아(전체 4.5 vs 5.5) 약 46, 측정 오차를 감안해 45.5로 둔다. 혼 도착 후 실측 필요.
+# 2026-12-09 실측: 몸체 윗면 40.7, 금속 혼을 끼운 혼 바깥면 47 (둘 다 서보 바닥 기준)
+J1 = dict(tab_z=30.0, tab_t=2.0, top=40.7, horn_face=47.0)
+J1_RAISE = -4.2                      # 서보를 베이스 홈에 4.2 mm 묻음: 몸체 윗면이 02 천장 아랫면(46)보다 1.5 mm 아래
 J1_Z0 = 8.0 + J1_RAISE               # 서보 바닥 z
-J1_HORN_TOP = J1_Z0 + J1["spline"]   # 금속 혼 바깥면 z (가정)
+J1_HORN_TOP = J1_Z0 + J1["horn_face"]   # 금속 혼 바깥면 z (추정)
 J1_SPACER = 8.0 + MG["face"] - J1_HORN_TOP   # 혼과 03 턴테이블 혼 자리 사이를 채우는 두께
+
+
+# MG996R 선 나오는 돌출: 축 쪽 끝면, 바닥 쪽(2026-12-09 사용자 확인). 크기는 추정(실측 필요)
+CABLE_STUB = dict(out=3.0, h=5.0, w=6.0)
+
+
+def cable_stub(c, z0):
+    """축이 Z인 서보(J1, 더미)용: 몸체 +X 끝면(축 쪽) 바닥 쪽 돌출."""
+    e = c + MG["l"] / 2
+    return bx(e, e + CABLE_STUB["out"], -CABLE_STUB["w"] / 2, CABLE_STUB["w"] / 2, z0, z0 + CABLE_STUB["h"])
 
 
 def mg996r_j1(z0=J1_Z0):
@@ -100,7 +116,8 @@ def mg996r_j1(z0=J1_Z0):
             z0 + J1["tab_z"], z0 + J1["tab_z"] + J1["tab_t"])
     for a, b in itertools.product((-1, 1), (-1, 1)):
         s -= cz(4.4, c + a * MG["hole_l"] / 2, b * MG["hole_w"] / 2, z0 + J1["tab_z"] - 1, z0 + J1["tab_z"] + 4)
-    return s + cz(9, 0, 0, z0 + J1["top"] - 1, J1_HORN_TOP - MG["horn_t"])
+    s += cable_stub(c, z0)
+    return s + cz(9, 0, 0, z0 + J1["top"] - 1, J1_HORN_TOP - METAL_HORN["total"])
 
 
 def j1_spacer(t=None):
@@ -115,7 +132,7 @@ def j1_spacer(t=None):
 
 J2_FACE = 8.0                       # 혼 바깥면 y
 # J2는 동봉 원형 혼(지름 20, 판 2.5, 서보 쪽 돌출 지름 8 x 3). 이전 05에서 혼 바깥면이 브래킷 안쪽 면과\n# 같은 높이였음(2026-12-07 실측). 귀 돌기 홈(약 1 mm)에 더해 서보를 2 mm 팔 쪽으로 당긴다(사용자 요청).
-J2_HORN_DROP = 2.0
+J2_HORN_DROP = 4.0   # 2026-12-08: 혼 바깥면 높이 42~47(서보 바닥 기준)을 스페이서 0~3 mm + 06 이동(-2~+2.4)으로 모두 맞추도록 4 mm
 J2_BOT = J2_FACE + MG["face"] - J2_HORN_DROP   # 서보 바닥 y
 # 실측: 서보 귀 밑면 쪽에 약 1 mm 돌기. 브래킷의 귀 닿는 면에 이 깊이로 홈을 판다.
 J2_EAR_RELIEF = 1.3
@@ -123,13 +140,17 @@ J2_TAB = J2_BOT - MG["tab_z"] - MG["tab_t"]  # 귀 안쪽면 y (브래킷에 닿
 
 
 def mg996r_j2():
+    """J2 참고 서보(실측 치수). 귀 윗면(축 쪽)이 05 바깥면(y=J2_TAB)에 닿는다."""
     c = H - MG["off"]
     w = MG["w"] / 2
-    s = bx(-w, w, J2_BOT - MG["top"], J2_BOT, c - MG["l"] / 2, c + MG["l"] / 2)
-    s += bx(-w, w, J2_TAB, J2_TAB + MG["tab_t"], c - MG["tab_l"] / 2, c + MG["tab_l"] / 2)
+    bot = J2_TAB + J1["tab_z"] + J1["tab_t"]
+    s = bx(-w, w, bot - J1["top"], bot, c - MG["l"] / 2, c + MG["l"] / 2)
+    s += bx(-w, w, J2_TAB, J2_TAB + J1["tab_t"], c - MG["tab_l"] / 2, c + MG["tab_l"] / 2)
     for a, b in itertools.product((-1, 1), (-1, 1)):
         s -= cy(4.4, b * MG["hole_w"] / 2, c + a * MG["hole_l"] / 2, J2_TAB - 1, J2_TAB + 4)
-    return s + cy(9, 0, H, J2_FACE + MG["horn_t"], J2_BOT - MG["top"] + 1)
+    e = c + MG["l"] / 2                       # 선 쪽 끝(축 쪽, 위), 돌출은 서보 바닥 쪽
+    s += bx(-CABLE_STUB["w"] / 2, CABLE_STUB["w"] / 2, bot - CABLE_STUB["h"], bot, e, e + CABLE_STUB["out"])
+    return s + cy(9, 0, H, bot - J1["horn_face"] + METAL_HORN["total"], bot - J1["top"] + 1)
 
 
 SG_BOT = L - 61.0                   # SG90 바닥 x (축은 +X, 팔 방향)
@@ -150,7 +171,6 @@ def base():
     p = bx(-90, 90, -80, 80, 0, 8)
     c = -MG["off"]
     w, half = MG["w"] / 2 + FIT, MG["l"] / 2 + FIT
-    p += bx(c - half, c + half, -w, w, 7, J1_Z0)              # 서보를 올려 주는 받침
     for s in (-1, 1):
         a = c + s * (MG["l"] / 2 + FIT)
         b = c + s * (MG["tab_l"] / 2 + 1)
@@ -160,6 +180,14 @@ def base():
         p -= cz(3.4, s * 80, t * 70, -1, 9)
     for x, y in around(54):
         p -= cz(2.8, x, y, -1, 9)
+    # 선 경로(서보 선은 축 쪽 = +X 끝 바닥에서 나옴): +X 기둥 안쪽 세로 홈(돌출 통과) -> 옆으로 -> 서보 옆(-Y) 홈
+    # -> 02 하우징 벽 밑 -> -X 가장자리. 서보는 베이스에 4.2 mm 묻힘.
+    e = c + half
+    sw = CABLE_STUB["w"] / 2 + 0.5
+    p -= bx(c - half, c + half, -w, w, J1_Z0, 8.1)                       # 서보가 묻히는 홈
+    p -= bx(e - 0.5, e + CABLE_STUB["out"] + 0.5, -sw, sw, J1_Z0 - 0.2, J1_Z0 + J1["tab_z"] + 1)
+    p -= bx(e - 0.5, e + 6, -18, sw, J1_Z0 - 0.2, 8.1)                  # 돌출에서 옆으로
+    p -= bx(-91, e + 6, -18, -12, J1_Z0 - 0.2, 8.1)                     # 서보 옆(-Y)을 따라 -X 가장자리로
     return p
 
 
@@ -179,6 +207,7 @@ def turntable():
     p -= cz(7, 0, 0, 51, 65)
     for x, y in around(MG["horn_r"], start=0):
         p -= cz(3.4, x, y, 51, 65)
+        p -= cz(6.2, x, y, HORN_SEAT_J1, 65)          # M3x15 머리 자리
     for s, t in itertools.product((-27, 27), (-27, 27)):
         p -= cz(2.8, s, t, 51, 61)
     return p
@@ -232,7 +261,7 @@ def arm_main():
     p -= cy(PIN_D + 0.4, 0, H, -11, -3)       # 11 핀 소켓(06은 고정된 핀 위에서 돈다). 깊이 여유로 06이 축 방향 ±2 mm 이동
     for x, z in around(MG["horn_r"], start=0):
         p -= cy(3.4, x, H + z, -11, 11)
-        p -= cy(6.2, x, H + z, -11, -1.5)
+        p -= cy(6.2, x, H + z, -11, HORN_SEAT_J2)   # M3x15 머리 자리: 스페이서 0~3 mm에서도 혼에 전부 물림
     for x in (88, 102):
         p -= cz(3.4, x, 0, H + 5, H + 9)      # 앞 링크 이음 나사(위에서)
     for x in (40, 65):
@@ -396,14 +425,14 @@ def screws(level):
              for a, b in itertools.product((-1, 1), (-1, 1))]
         return s + [screw("z", x, y, 12, -1) for x, y in around(54)]
     if level == 1:
-        s = [screw("z", x, y, 64, -1, length=16) for x, y in around(MG["horn_r"], start=0)]   # J1 혼: M3x16
+        s = [screw("z", x, y, HORN_SEAT_J1, -1, length=15) for x, y in around(MG["horn_r"], start=0)]   # J1 혼: M3x15
         s += [screw("z", x, y, 65, -1) for x, y in itertools.product((-27, 27), (-27, 27))]
         s += [screw("x", a * 17.5, y, 230, -a) for a, y in itertools.product((-1, 1), (-8, 8))]
         s += [screw("y", x, -20.8, H + z, 1, length=8) for x, z in PIN_SCREWS]     # 11 핀 고정 M3x8
         return s + [screw("y", b * MG["hole_w"] / 2, J2_TAB + MG["tab_t"], H + c + a * MG["hole_l"] / 2, -1)
                     for a, b in itertools.product((-1, 1), (-1, 1))]
     if level == 2:
-        s = [screw("y", x, -1.5, H + z, 1) for x, z in around(MG["horn_r"], start=0)]
+        s = [screw("y", x, HORN_SEAT_J2, H + z, 1, length=15) for x, z in around(MG["horn_r"], start=0)]   # J2 혼: M3x15
         s += [screw("z", x, 0, H + 7.5, -1) for x in (88, 102)]
         s += [screw("z", -CW_X, 0, H - 19.5, 1)]
         return s + [screw("y", -CW_X, a * 17, H + 39.5, -a) for a in (-1, 1)]
@@ -417,6 +446,72 @@ def horn_mg(cyl, hole):
     return p
 
 
+# 구매한 금속 원형 혼(도면): Ø20, 판 2.5, 서보 쪽 돌출 Ø9 x 2 (전체 4.5), M3 탭 4개 간격 14, 25T 톱니 구멍
+METAL_HORN = dict(d=20.0, plate=2.5, hub_d=9.0, total=4.5, pcd=14.0, teeth=25, spline_od=5.9, spline_id=5.3)
+
+
+def metal_horn():
+    """원점 = 혼 바깥면 중심, +Z = 바깥면 방향(서보 반대쪽), 돌출은 -Z."""
+    h = METAL_HORN
+    p = cz(h["d"], 0, 0, -h["plate"], 0) + cz(h["hub_d"], 0, 0, -h["total"], -h["plate"])
+    for x, y in around(h["pcd"] / 2, start=0):
+        p -= cz(3.0, x, y, -h["plate"] - 1, 1)
+    n = h["teeth"] * 2
+    pts = [((h["spline_od"] if i % 2 else h["spline_id"]) / 2 * math.cos(2 * math.pi * i / n),
+            (h["spline_od"] if i % 2 else h["spline_id"]) / 2 * math.sin(2 * math.pi * i / n)) for i in range(n)]
+    p -= Pos(0, 0, -h["total"] - 1) * extrude(Polygon(*pts, align=None), amount=h["total"] + 2, dir=(0, 0, 1))
+    return p
+
+
+def dummy_mg996r():
+    """출력용 MG996R 더미(실측 기준). 원점 = 바닥 가운데 아래, 축은 (0, 0), 몸체는 -X로 치우침.
+    톱니 대신 Ø5.4 구멍: 더미 혼의 축을 꽂아 손으로 돌린다."""
+    c = -MG["off"]
+    h = METAL_HORN
+    hub_bottom = J1["horn_face"] - h["total"]                  # 혼 돌출 아랫면 높이(바닥 기준)
+    s = bx(c - MG["l"] / 2, c + MG["l"] / 2, -MG["w"] / 2, MG["w"] / 2, 0, J1["top"])
+    s += bx(c - MG["tab_l"] / 2, c + MG["tab_l"] / 2, -MG["w"] / 2, MG["w"] / 2,
+            J1["tab_z"], J1["tab_z"] + J1["tab_t"])
+    s += bx(c - MG["l"] / 2 - 0.8, c + MG["l"] / 2 + 0.8, -MG["w"] / 2 - 0.8, MG["w"] / 2 + 0.8,
+            J1["tab_z"] + J1["tab_t"], J1["tab_z"] + J1["tab_t"] + 1)   # 귀 위 1 mm 경사(돌기) 자리
+    for a, b in itertools.product((-1, 1), (-1, 1)):
+        s -= cz(4.4, c + a * MG["hole_l"] / 2, b * MG["hole_w"] / 2, J1["tab_z"] - 1, J1["tab_z"] + 4)
+    s += cable_stub(c, 0)
+    s += cz(h["hub_d"] + 3, 0, 0, J1["top"] - 0.5, hub_bottom)           # 축 둘레 돌출
+    return s - cz(5.4, 0, 0, hub_bottom - 6, hub_bottom + 1)
+
+
+def dummy_horn():
+    """출력용 더미 혼: 금속 혼과 같은 바깥 모양, 가운데는 톱니 대신 Ø5 축. 원점 = 바깥면 중심, 축은 -Z."""
+    h = METAL_HORN
+    p = cz(h["d"], 0, 0, -h["plate"], 0) + cz(h["hub_d"], 0, 0, -h["total"], -h["plate"])
+    p += cz(5.0, 0, 0, -h["total"] - 5, -h["total"])
+    for x, y in around(h["pcd"] / 2, start=0):
+        p -= cz(2.8, x, y, -h["plate"] - 1, 1)                  # PLA라 M3 자가체결 구멍
+    return p
+
+
+def dummy_mg996r_with_horn():
+    """출력용 MG996R 더미 + 금속 혼 일체형(실측 + 혼 도면). 원점 = 서보 바닥, 축 = Z, 혼 바깥면 z = horn_face.
+    혼 M3 구멍은 PLA 자가체결용 Ø2.8."""
+    c = -MG["off"]
+    h = METAL_HORN
+    face = J1["horn_face"]
+    s = bx(c - MG["l"] / 2, c + MG["l"] / 2, -MG["w"] / 2, MG["w"] / 2, 0, J1["top"])
+    s += bx(c - MG["tab_l"] / 2, c + MG["tab_l"] / 2, -MG["w"] / 2, MG["w"] / 2,
+            J1["tab_z"], J1["tab_z"] + J1["tab_t"])
+    s += bx(c - MG["l"] / 2 - 0.8, c + MG["l"] / 2 + 0.8, -MG["w"] / 2 - 0.8, MG["w"] / 2 + 0.8,
+            J1["tab_z"] + J1["tab_t"], J1["tab_z"] + J1["tab_t"] + 1)   # 귀 위 1 mm 경사(돌기)
+    for a, b in itertools.product((-1, 1), (-1, 1)):
+        s -= cz(4.4, c + a * MG["hole_l"] / 2, b * MG["hole_w"] / 2, J1["tab_z"] - 1, J1["tab_z"] + 4)
+    s += cable_stub(c, 0)
+    s += cz(h["hub_d"], 0, 0, J1["top"] - 0.5, face - h["plate"])     # 축 둘레 + 혼 돌출
+    s += cz(h["d"], 0, 0, face - h["plate"], face)                    # 혼 판
+    for x, y in around(h["pcd"] / 2, start=0):
+        s -= cz(2.8, x, y, face - h["plate"] - 1, face + 1)
+    return s - cz(3.0, 0, 0, face - 3, face + 1)                     # 가운데 나사 자리(표시용)
+
+
 # 이름: (함수, 소속, 출력 여부)
 PARTS = {
     "01_base": (base, 0, True), "02_j1_housing": (j1_housing, 0, True),
@@ -425,13 +520,10 @@ PARTS = {
     "07_arm_wrist": (arm_wrist, 2, True), "08_counterweight_holder": (counterweight_holder, 2, True),
     "09_head": (head, 4, True), "12_wrist_bracket": (wrist_bracket, 3, True), "10_pi_plate": (pi_plate, 1, True),
     "ref_mg996r_j1": (mg996r_j1, 0, False),
-    "14_j1_spacer": (j1_spacer, 1, True),
-    "ref_horn_j1": (lambda: horn_mg(cz(MG["horn_d"], 0, 0, J1_HORN_TOP - MG["horn_t"], J1_HORN_TOP),
-                                    lambda x, y: cz(3, x, y, 40, 70)), 1, False),
+    "ref_horn_j1": (lambda: Pos(0, 0, J1_HORN_TOP) * metal_horn(), 1, False),
     "ref_slide_ring": (lambda: cz(92, 0, 0, 51, 52) - cz(60, 0, 0, 50, 53), 1, False),
     "ref_mg996r_j2": (mg996r_j2, 1, False),
-    "ref_horn_j2": (lambda: horn_mg(cy(20, 0, H, J2_FACE, J2_FACE + MG["horn_t"]),
-                                    lambda x, z: cy(3, x, H + z, 7, 12)), 2, False),
+    "ref_horn_j2": (lambda: Pos(0, J2_FACE, H) * Rot(90, 0, 0) * metal_horn(), 2, False),
     "11_j2_pin": (j2_pin, 1, True),
     "ref_sg90": (sg90, 2, False), "ref_sg90_pitch": (sg90_pitch, 3, False),
     "ref_camera_module3": (camera_module3, 4, False),

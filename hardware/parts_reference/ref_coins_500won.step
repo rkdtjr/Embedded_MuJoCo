@@ -1,7 +1,7 @@
 ISO-10303-21;
 HEADER;
 FILE_DESCRIPTION(('Open CASCADE Model'),'2;1');
-FILE_NAME('ref_coins_500won','2026-12-07T17:40:45',('Author'),(
+FILE_NAME('ref_coins_500won','2026-12-09T16:21:36',('Author'),(
     'Open CASCADE'),'Open CASCADE STEP processor 8.0','build123d',
   'Unknown');
 FILE_SCHEMA(('AUTOMOTIVE_DESIGN { 1 0 10303 214 1 1 1 1 }'));
@@ -171,7 +171,7 @@ SHAPE_REPRESENTATION_RELATIONSHIP() );
 #138 = ITEM_DEFINED_TRANSFORMATION('','',#11,#15);
 #139 = PRODUCT_DEFINITION_SHAPE('Placement','Placement of an item',#140
   );
-#140 = NEXT_ASSEMBLY_USAGE_OCCURRENCE('2','ref_coins_500won','',#5,#27,$
+#140 = NEXT_ASSEMBLY_USAGE_OCCURRENCE('4','ref_coins_500won','',#5,#27,$
   );
 #141 = PRODUCT_RELATED_PRODUCT_CATEGORY('part',$,(#29));
 ENDSEC;
