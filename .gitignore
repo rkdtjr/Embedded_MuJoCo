@@ -12,3 +12,6 @@ cad/step/
 cad/stl/
 cad/lamp_assembly.step
 cad/parts_report.csv
+
+# test_planner.py --render output
+planner_out/
