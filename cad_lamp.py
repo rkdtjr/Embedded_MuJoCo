@@ -344,6 +344,60 @@ LED_ANCHORS = (-11.0, 11.0)                      # LED 어댑터 나사 x 위치
 LED_SPACE = dict(x=(-14.0, 14.0), y=(-21.0, -3.5), z=(-22.0, -9.6))
 
 
+# HW-269 3W LED 모듈 (2026-12-16 실측): 기판 30 x 22.9 x 1, 한쪽 끝에 Ø5 구멍 2개(간격 15.5),
+# LED 중심은 구멍 쪽 끝에서 15 mm, LED가 기판 앞면에서 7.5 mm 튀어나옴, 뒷면 납땜 1.5, 3핀(S + G)은 반대쪽 끝에서 옆으로.
+# 배치: 기판 긴 변을 X로, 구멍은 팔 쪽(-X), 핀은 앞쪽(+X). LED는 아래(-Z)를 봄.
+# 카메라 시야를 가리지 않도록 LED 중심을 카메라 렌즈에서 Y로 23.5 mm 떨어뜨리고, 기판은 렌즈 앞면(LENS)보다 위에 둔다.
+HW = dict(l=30.0, w=22.9, t=1.0, led_x=15.0, led_h=7.5, solder=2.5, hole_d=5.0, hole_dy=15.5, hole_x=3.5)
+LED_YC = -12.0                                   # 모듈 중심 y (옆벽이 손목 브래킷 팔(y -26 ~ -29)에 안 닿게)
+LED_PLATE = (H - 14.0, H - 9.5)                  # 어댑터 판 z (아래, 위). 위면이 헤드 LED 고정 보스 아랫면
+LED_BACK = LED_PLATE[0] - 4.5                    # 모듈 기판 뒷면 z (받침 기둥 3 mm)
+LED_X0 = L - HW["led_x"]                         # 구멍 쪽 기판 끝 x
+
+
+def led_holes():
+    return [(LED_X0 + HW["hole_x"], LED_YC + s * HW["hole_dy"] / 2) for s in (-1, 1)]
+
+
+def hw269():
+    """HW-269 참고 모델(위치·간섭 확인용). 핀에 꽂은 듀폰 커넥터까지 포함."""
+    b0, b1 = LED_BACK - HW["t"], LED_BACK
+    w = HW["w"] / 2
+    p = bx(LED_X0, LED_X0 + HW["l"], LED_YC - w, LED_YC + w, b0, b1)
+    for x, y in led_holes():
+        p -= cz(HW["hole_d"], x, y, b0 - 1, b1 + 1)
+    p += cz(20, L, LED_YC, b0 - 1.5, b0)                                  # 별 모양 알루미늄판
+    p += cz(8, L, LED_YC, b0 - HW["led_h"], b0 - 1.5)                     # LED 몸체와 렌즈
+    p += bx(L + 8, L + 14, LED_YC - 4, LED_YC + 4, b1, b1 + HW["solder"])  # 뒷면 납땜(핀 쪽)
+    e = LED_X0 + HW["l"]
+    p += bx(e - 2.5, e + 6, LED_YC - 4, LED_YC + 4, b0 - 2.5, b0)         # 직각 핀 헤더
+    return p + bx(e + 6, e + 20, LED_YC - 4, LED_YC + 4, b0 - 2.5, b0)    # 듀폰 커넥터
+
+
+def led_adapter(gap=0.25):
+    """13 LED 어댑터(슬라이드식): 헤드(09)의 LED 고정 보스 2개에 M3x8로 붙고(나사 머리는 판 안에 묻힘),
+    HW-269 기판은 앞쪽(+X)에서 구멍 쪽 끝부터 레일에 밀어 넣어 끝막이에 닿게 한 뒤 테이프로 고정.
+    아래 턱은 기판 가장자리 1 mm만 받쳐 LED 별판(Ø20)에 닿지 않고, 위쪽은 턱 없이 천장까지 납땜+1 mm(3.5) 비움(뒷면 납땜 2.5).
+    LED 뒤는 뚫어 열이 빠지게."""
+    z0, z1 = LED_PLATE
+    f, b = LED_BACK - HW["t"], LED_BACK                  # 기판 앞면, 뒷면 z
+    w = HW["w"] / 2 + gap                                # 홈 반폭(한쪽 gap 여유)
+    x0, x1 = LED_X0 - 0.3, LED_X0 + HW["l"]              # 끝막이 안쪽면, 기판 핀 쪽 끝
+    p = bx(L - 17, L + 17, LED_YC - w - 1.5, -3.0, z0, z1)               # 판: 카메라 기판(y -2.5부터) 앞에서 멈춤
+    p += bx(x0 - 2, x1 - 3, LED_YC - w - 1.5, LED_YC + w + 1.5, b + HW["solder"] + 1.0, z0)   # 얇은 천장: 양쪽 옆벽을 이음. 뒷면 납땜 위 1 mm 여유
+    p -= cz(16, L, LED_YC, f - 2, z1 + 1)                                 # LED 뒤 통풍 구멍
+    for x in LED_ANCHORS:
+        p -= cz(3.4, L + x, LED_Y, z0 - 1, z1 + 1)
+        p -= cz(6.2, L + x, LED_Y, f - 2, z1 - 1.3)                       # 머리 자리(바닥 1.3)
+    for s_ in (-1, 1):
+        y_in, y_out = LED_YC + s_ * w, LED_YC + s_ * (w + 1.5)
+        p += bx(x0 - 2, x1 - 3, *sorted((y_in, y_out)), f - 1.2, z0)      # 옆벽
+        y_lip = LED_YC + s_ * (w - 1.0)
+        p += bx(x0, L + 7, *sorted((y_in, y_lip)), f - 1.2, f)            # 아래 턱(기판 앞면 받침)
+    p += bx(x0 - 2, x0, LED_YC - w, LED_YC + w, f - 1.2, z0)             # 끝막이(구멍 쪽)
+    return p
+
+
 def led_space():
     return bx(L + LED_SPACE["x"][0], L + LED_SPACE["x"][1], *LED_SPACE["y"],
               H + LED_SPACE["z"][0], H + LED_SPACE["z"][1])
@@ -527,7 +581,8 @@ PARTS = {
     "11_j2_pin": (j2_pin, 1, True),
     "ref_sg90": (sg90, 2, False), "ref_sg90_pitch": (sg90_pitch, 3, False),
     "ref_camera_module3": (camera_module3, 4, False),
-    "ref_led_space": (led_space, 4, False),
+    "13_led_adapter": (led_adapter, 4, True),
+    "ref_hw269": (hw269, 4, False),
     "ref_raspberry_pi": (lambda: bx(-28, 28, -48, -30.5, PI_Z - 42.5, PI_Z + 42.5)
                          - cy(2.7, 24.5, PI_Z - 39, -49, -30) - cy(2.7, -24.5, PI_Z - 39, -49, -30)
                          - cy(2.7, 24.5, PI_Z + 19, -49, -30) - cy(2.7, -24.5, PI_Z + 19, -49, -30), 1, False),
@@ -597,7 +652,7 @@ def check_interference(shapes):
 
 ORIGIN = {0: (0, 0, 0), 1: (0, 0, 0), 2: (0, 0, H), 3: (L, 0, H), 4: (L, 0, H)}
 BODY = {1: "yaw_body", 2: "arm_body", 3: "wrist_body", 4: "head_body"}
-REF_G = {"ref_mg996r_j1": 55, "ref_mg996r_j2": 55, "ref_sg90": 9, "ref_sg90_pitch": 9, "ref_camera_module3": 4, "ref_led_space": 0,
+REF_G = {"ref_mg996r_j1": 55, "ref_mg996r_j2": 55, "ref_sg90": 9, "ref_sg90_pitch": 9, "ref_camera_module3": 4, "ref_hw269": 4,
          "ref_raspberry_pi": 50, "ref_horn_j1": 2, "ref_horn_j2": 2, "ref_slide_ring": 6}
 
 
@@ -656,7 +711,7 @@ def quick_check():
     S["fpc"] = solid_of(fpc_path())
     hits = {}
     for q3, q4 in itertools.product((-60, -30, 0, 30, 60), (-60, -30, 0, 30, 60)):
-        for a in ("09_head", "ref_camera_module3", "fpc", "ref_led_space"):
+        for a in ("09_head", "ref_camera_module3", "fpc", "13_led_adapter", "ref_hw269"):
             pa = pose(S[a], 4, 0, 0, q3, q4)
             for b, s in S.items():
                 if b == a or PARTS.get(b, (0, 4))[1] == 4:
@@ -665,7 +720,8 @@ def quick_check():
                 if v > 0.5:
                     hits.setdefault((a, b), []).append((q3, q4, round(v, 1)))
     for a, b in (("09_head", "ref_camera_module3"), ("09_head", "fpc"), ("ref_camera_module3", "fpc"),
-                 ("ref_led_space", "09_head"), ("ref_led_space", "ref_camera_module3"), ("ref_led_space", "fpc")):
+                 ("13_led_adapter", "09_head"), ("13_led_adapter", "ref_camera_module3"), ("13_led_adapter", "fpc"),
+                 ("ref_hw269", "09_head"), ("ref_hw269", "ref_camera_module3"), ("ref_hw269", "fpc"), ("ref_hw269", "13_led_adapter")):
         v = overlap(S[a], S[b])
         if v > (40 if "fpc" in (a, b) and a == "ref_camera_module3" else 0.5):
             hits.setdefault((a, b), []).append(("중립", round(v, 1)))
