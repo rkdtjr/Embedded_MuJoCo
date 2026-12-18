@@ -12,3 +12,8 @@ cad/step/
 cad/stl/
 cad/lamp_assembly.step
 cad/parts_report.csv
+
+# sl_bridge 빌드 결과, 데모 녹화용 위치 기록
+sl_bridge/sim_bridge
+sl_bridge/sim_bridge.exe
+demo/widgets.json

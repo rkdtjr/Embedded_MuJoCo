@@ -32,6 +32,27 @@ python example_perception.py        # 가짜 인식(MediaPipe/YOLO 형식) 예�
 - 코드에서는 `lamp.set_hand(...)`, `lamp.camera_image()` (아래 표와 `example_api.py` 참고).
 - **가짜 인식:** 하드웨어가 없는 동안 `fake_perception.py`가 손 21점(MediaPipe 형식)과 물체 사각형(YOLO 형식)을 정답에서 만들어 줍니다. 제어 창의 "인식 결과 표시"로 화면에서 볼 수 있습니다. 자세한 내용과 팀의 시작 과제는 `AGENTS.md`.
 
+## main 제어기 연결 (`sl_bridge/`, `demo/`)
+[Embedded_System](https://github.com/rkdtjr/Embedded_System) main 브랜치의 C 제어기(`shadowless_control.c`, 수정 없음)를 시뮬 램프에 연결합니다. 손 슬라이더로 손을 옮기면 제어기가 4축 각도를 계산하고, 관절 슬라이더에 제어기 출력이 표시됩니다.
+```
+cd sl_bridge && gcc -std=gnu99 -O2 -o sim_bridge sim_bridge.c shadowless_control.c -lm && cd ..   # Windows는 -o sim_bridge.exe
+python demo/demo_follow_app.py --cad      # 손 슬라이더 + main 제어기
+python demo/demo_app.py --cad             # 관절 슬라이더만 (데모 시점)
+```
+- 브리지 형식과 main 제어기 갱신 방법: `sl_bridge/README.md`
+- 시작할 때 손을 헤드 카메라 아래 책상 위(작업점 약 (240, 0) mm)에 둡니다. 헤드 카메라 시야(수직 41°) 밖에서는 제어기가 손을 찾지 못합니다.
+
+검증 결과 (2026-12-17~18, main `338b81b` 제어기, 고정·이동 손)
+
+| 조건 | 조준 오차 | 램프–작업점 거리 (목표 320 mm) |
+|---|---|---|
+| 손 고정 2개 위치, 12 s | 0.4°, 0.7° | 324, 313 mm |
+| 3~4 cm/s로 4개 지점 연속 이동 | ≤ 0.7°, 추적 손실 0회 | 286 ~ 323 mm |
+| 손 슬라이더 경로 (Y +100, X +80, Y −220 mm, 회전 −60°) | 0.3 ~ 1.0° | 281 ~ 304 mm |
+
+- 15 cm 순간 이동 시 손이 헤드 카메라 시야 밖으로 벗어나 추적 실패
+- 손이 정면에 있어도 J1이 약 −50° 회전. 추정 원인: `sl_plan_base_pose`가 사선 조명 자세를 선택
+
 ## 관절
 
 | 관절 | 서보 | 움직임 | 축 | 범위 | + 방향 |
@@ -173,3 +194,5 @@ v7 상태: 전 파트 출력 후 실제 MG996R과 금속 혼으로 조립 완료
 | `config.json` | 관절 범위, 속도, 게인, 카메라/LED 설정 |
 | `cad/` | 출력 파트 메시와 무게(설계 쪽에서 생성, 수정하지 말 것) |
 | `example_api.py` | 코드 예제 |
+| `sl_bridge/` | Embedded_System main C 제어기 연결 브리지 |
+| `demo/` | 데모 앱 (`demo_follow_app.py`: main 제어기 손 추종) |
